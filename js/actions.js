@@ -10,6 +10,12 @@ const ACTIONS = {
   'sign-out': () => Auth.confirmSignOut(),
   'open-backup': () => openBackupModal(),
   'open-quickadd': () => openQuickAdd(),
+  'menu-place': el => {
+    const x = SECTIONS.find(s => s.id === el.dataset.id), val = el.dataset.val;
+    if (!x || (val !== 'main' && val !== 'tools') || state.menuPlace[x.id] === val) return;
+    state.menuPlace[x.id] = val; commit();
+    toast(`${x.title} moved to ${val === 'tools' ? 'Other tools' : 'the main menu'}`);
+  },
   'select-all': () => $$('#modal-form input[name=pid]').forEach(c => { c.checked = true; }),
 
   /* Tasks */

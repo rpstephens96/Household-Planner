@@ -36,9 +36,17 @@ function renderSettings() {
     </section>
 
     <section class="${CARD} p-5">
-      <h3 class="font-semibold text-slate-900 flex items-center gap-2 mb-1">${icon('layout-grid', 'w-5 h-5 text-violet-600')} Other tools</h3>
-      <p class="text-sm text-slate-500 mb-4">Occasional tools kept out of the main menu – currently the ${TOOLS.map(t => t.title.toLowerCase()).join(', ')}.</p>
-      <a href="#/tools" class="${BTN_SOFT}">${icon('arrow-right')}Open other tools</a>
+      <h3 class="font-semibold text-slate-900 flex items-center gap-2 mb-1">${icon('layout-grid', 'w-5 h-5 text-violet-600')} Menu layout</h3>
+      <p class="text-sm text-slate-500 mb-4">Keep everyday sections in the main menu and move occasional ones (like Christmas out of season) to <a href="#/tools" class="text-teal-700 hover:underline">Other tools</a>. Shared with everyone in the household.</p>
+      <ul class="space-y-2">${SECTIONS.map(x => { const place = inTools(x.id) ? 'tools' : 'main'; return `
+        <li class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg ${x.tone} flex items-center justify-center shrink-0">${icon(x.icon)}</span>
+          <span class="flex-1 min-w-0 text-sm font-medium text-slate-800 truncate">${x.title}</span>
+          <div class="flex rounded-lg bg-slate-100 p-0.5 shrink-0" role="group" aria-label="${x.title} location">
+            ${[['main', 'Main menu'], ['tools', 'Other tools']].map(([v, l]) => `<button type="button" data-action="menu-place" data-id="${x.id}" data-val="${v}" aria-pressed="${place === v}" class="rounded-md px-2.5 py-1 text-xs font-medium transition ${place === v ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}">${l}</button>`).join('')}
+          </div>
+        </li>`; }).join('')}
+      </ul>
     </section>
 
     <section class="${CARD} p-5 lg:row-span-2">

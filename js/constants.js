@@ -11,14 +11,6 @@ const CLIENT_ID  = localStorage.getItem(CLIENT_KEY) || (() => {
   return id;
 })();
 
-const NAV = [
-  { id: 'dashboard', label: 'Home',      icon: 'house' },
-  { id: 'tasks',     label: 'Tasks',     icon: 'list-checks' },
-  { id: 'birthdays', label: 'Birthdays', icon: 'cake' },
-  { id: 'christmas', label: 'Christmas', icon: 'tree-pine' },
-  { id: 'vault',     label: 'Vault',     icon: 'shield-check' },
-  { id: 'settings',  label: 'Settings',  icon: 'settings', desktopOnly: true }
-];
 const TITLES = { dashboard: 'Home', tasks: 'Tasks & Checklists', birthdays: 'Birthdays', christmas: 'Christmas Planner', vault: 'Household Vault', settings: 'Settings', tools: 'Other tools', finance: 'Finance planner' };
 
 const PRIORITIES = {
@@ -113,10 +105,24 @@ function defaultFinance() {
   };
 }
 
-/* ---- Other tools registry – add future tools here (and to TITLES / VIEWS) ---- */
-const TOOLS = [
-  { route: 'finance', title: 'Finance planner', icon: 'wallet', tone: 'bg-emerald-50 text-emerald-600',
+/* ---- Movable sections. Each can sit in the main menu or under "Other tools";
+        the household's choice is stored in state.menuPlace (see menuPlace() in state.js).
+        Add a new section here (and to TITLES / VIEWS). Home and Settings are always in the main menu. ---- */
+const SECTIONS = [
+  { id: 'tasks', label: 'Tasks', title: 'Tasks & checklists', icon: 'list-checks', tone: 'bg-sky-50 text-sky-600', place: 'main',
+    desc: 'Household to-dos, errands and reusable checklists.',
+    status: () => { const n = state.tasks.filter(t => !t.done).length; return `${n} open task${n === 1 ? '' : 's'}`; } },
+  { id: 'birthdays', label: 'Birthdays', title: 'Birthdays', icon: 'cake', tone: 'bg-pink-50 text-pink-600', place: 'main',
+    desc: 'Birthdays, gift ideas, cards and gift history for the people you buy for.',
+    status: () => { const p = state.people.filter(x => x.dob).sort((a, b) => nextBirthday(a).days - nextBirthday(b).days)[0];
+      return p ? `Next: ${p.name} in ${nextBirthday(p).days} day${nextBirthday(p).days === 1 ? '' : 's'}` : 'No birthdays added yet'; } },
+  { id: 'christmas', label: 'Christmas', title: 'Christmas planner', icon: 'tree-pine', tone: 'bg-emerald-50 text-emerald-600', place: 'main',
+    desc: 'Recipients, gift tracking and the Christmas budget.',
+    status: () => { const x = xmasStats(); return `${x.days > 0 ? `${x.days} days to go · ` : ''}${x.done} of ${x.total} people sorted`; } },
+  { id: 'vault', label: 'Vault', title: 'Household vault', icon: 'shield-check', tone: 'bg-amber-50 text-amber-600', place: 'tools',
+    desc: 'Mortgage, insurance, utilities and accounts – where everything lives and when it renews.',
+    status: () => { const n = state.vault.length; return `${n} entr${n === 1 ? 'y' : 'ies'}`; } },
+  { id: 'finance', label: 'Finance', title: 'Finance planner', icon: 'wallet', tone: 'bg-emerald-50 text-emerald-600', place: 'tools',
     desc: 'Joint take-home budget, regular outgoings, annual bills pot and savings allocation – with a bank CSV regular-payment finder.',
     status: () => { const s = finStats(); return s.income ? `Left to spend: ${money(s.left)} a month` : 'Not set up yet'; } }
 ];
-

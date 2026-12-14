@@ -1,5 +1,9 @@
 'use strict';
 /* ===================== 3. STATE: DEFAULTS & STORAGE ==================== */
+/** Where each movable section lives. Stored as a full map (never an empty array, which Firebase would drop). */
+function defaultMenuPlace() { return Object.fromEntries(SECTIONS.map(x => [x.id, x.place])); }
+const inTools = id => !!(state && state.menuPlace && state.menuPlace[id] === 'tools');
+
 function defaultState() {
   return {
     version: 1,
@@ -12,6 +16,7 @@ function defaultState() {
     vault: [],
     vaultCats: clone(DEFAULT_VAULT_CATS),
     finance: defaultFinance(),
+    menuPlace: defaultMenuPlace(),   // { sectionId: 'main' | 'tools' } – shared by the household
     settings: { sync: { enabled: false, householdId: '', lastSync: null } },
     meta: { updatedAt: Date.now(), updatedBy: CLIENT_ID }
   };
@@ -123,6 +128,8 @@ function normalise(raw) {
   f.billsPot = Object.assign({ name: 'Annual bills pot (Monzo)', balance: 0 }, f.billsPot || {});
   f.csvProfiles = f.csvProfiles && typeof f.csvProfiles === 'object' ? f.csvProfiles : {};
   s.finance = f;
+  const mp = s.menuPlace && typeof s.menuPlace === 'object' ? s.menuPlace : {};
+  s.menuPlace = Object.fromEntries(SECTIONS.map(x => [x.id, mp[x.id] === 'main' || mp[x.id] === 'tools' ? mp[x.id] : x.place]));
   s.settings = Object.assign(defaultState().settings, s.settings || {});
   const oldSync = s.settings.sync || {};
   s.settings.sync = { enabled: !!oldSync.enabled, householdId: String(oldSync.householdId || ''), lastSync: oldSync.lastSync || null };

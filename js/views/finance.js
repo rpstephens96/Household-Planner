@@ -10,7 +10,6 @@ function renderFinance() {
   const tabs = [['overview', 'Overview', 'layout-dashboard'], ['income', 'Income', 'arrow-down-left'], ['outgoings', 'Outgoings', 'arrow-up-right'], ['savings', 'Savings', 'piggy-bank'], ['import', 'Find from bank CSV', 'file-search']];
   const body = { overview: finOverview, income: finIncomeTab, outgoings: finOutTab, savings: finSavingsTab, import: finImportTab }[ui.finTab] || finOverview;
   return `
-  <a href="#/tools" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3">${icon('arrow-left')}Other tools</a>
   <div class="flex gap-1 overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1 mb-5">
     ${tabs.map(([v, l, i]) => `<button type="button" data-action="fin-tab" data-val="${v}" class="shrink-0 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${ui.finTab === v ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}">${icon(i)}${l}</button>`).join('')}
   </div>
