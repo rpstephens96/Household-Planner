@@ -15,7 +15,7 @@ function syncStatusHTML(compact) {
 }
 function renderSettings() {
   const sc = state.settings.sync;
-  const sampleCount = state.tasks.filter(x => x.sample).length + state.checklists.filter(x => x.sample).length + state.people.filter(x => x.sample).length + state.vault.filter(x => x.sample).length + state.christmas.recipients.filter(x => x.sample).length;
+  const sampleCount = state.tasks.filter(x => x.sample).length + state.checklists.filter(x => x.sample).length + state.people.filter(x => x.sample).length + state.vault.filter(x => x.sample).length + state.christmas.recipients.filter(x => x.sample).length + state.shopping.items.filter(x => x.sample).length;
   return `
   <div class="grid lg:grid-cols-2 gap-4 items-start">
     <section class="${CARD} p-5">

@@ -1,6 +1,7 @@
 'use strict';
 /* =========================== 9. CLOUD SYNC =========================== */
-/* Whole-document, last-write-wins sync. Data is stored as a JSON string so
+/* Whole-document, last-write-wins sync (except the shopping list, which is merged item by item –
+   see mergeShopping in domain.js). Data is stored as a JSON string so
    Firebase never mangles arrays/empty values. Device-specific sync settings
    (URL, key) are never uploaded. */
 const RULES_TEXT = `{
@@ -70,18 +71,26 @@ const Sync = {
     this.ready = true;
     if (!rec || !rec.payload) { this.push(); ensureCycles(); return; }   // empty cloud → upload ours
     const remoteAt = Number(rec.updatedAt) || 0, localAt = state.meta.updatedAt || 0;
+    let data;
+    try { data = JSON.parse(rec.payload); } catch (e) { this.setStatus('error', 'Cloud data could not be read'); return; }
+    // localAt 0 means "this device has nothing of its own yet" (first run, joining a household, wiped on sign-out):
+    // the cloud copy wins outright, so sample or stale items never leak into the household's list.
+    const mergeShop = localAt > 0;
     if (remoteAt > localAt) {
-      try {
-        const data = JSON.parse(rec.payload);
-        const keep = state.settings;
-        state = normalise({ ...data, settings: keep });
-        state.meta.updatedAt = remoteAt; state.meta.updatedBy = rec.updatedBy;
-        state.settings.sync.lastSync = Date.now();
-        persist();
-        this.setStatus(this.connected ? 'live' : 'offline');
-        scheduleRender();
-      } catch (e) { this.setStatus('error', 'Cloud data could not be read'); }
+      const keep = state.settings, localShop = state.shopping;
+      state = normalise({ ...data, settings: keep });
+      state.meta.updatedAt = remoteAt; state.meta.updatedBy = rec.updatedBy;
+      state.settings.sync.lastSync = Date.now();
+      // The rest of the data is whole-document last-write-wins; the shopping list is merged item by item.
+      const merged = mergeShop ? mergeShopping(state.shopping, localShop) : state.shopping;
+      const changed = JSON.stringify(merged) !== JSON.stringify(state.shopping);
+      state.shopping = merged;
+      persist();
+      if (changed) save();                     // we hold shopping changes the cloud doesn't – send the merged list back
+      else this.setStatus(this.connected ? 'live' : 'offline');
+      scheduleRender();
     } else if (remoteAt < localAt) {
+      if (mergeShop) { state.shopping = mergeShopping(state.shopping, normalise(data).shopping); persist(); scheduleRender(); }
       this.push();                                                       // ours is newer
     } else if (this.status !== 'pending') {
       this.setStatus(this.connected ? 'live' : 'offline');

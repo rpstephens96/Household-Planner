@@ -104,6 +104,37 @@ const ACTIONS = {
     }, { title: `Start Christmas ${c.year + 1}?`, yesLabel: 'Archive & start', danger: false });
   },
 
+  /* Shopping list */
+  'shop-new': () => shopItemForm(),
+  'shop-edit': el => shopItemForm(el.dataset.id),
+  'shop-toggle': el => { const i = byId(state.shopping.items, el.dataset.id); if (!i) return; i.done = !i.done; touch(i); commit(); },
+  'shop-delete': el => { const i = byId(state.shopping.items, el.dataset.id); if (!i) return; removeShopItems([i.id]); commit(); toast(`Removed ${i.name}`); },
+  'shop-clear-done': () => { const ids = state.shopping.items.filter(i => i.done).map(i => i.id); if (!ids.length) return; removeShopItems(ids); commit(); toast(`Cleared ${ids.length} bought item${ids.length === 1 ? '' : 's'}`); },
+  'shop-filter': el => { ui.shopFilter = el.dataset.val; render(); },
+  'shop-again': el => { const h = state.shopping.history[el.dataset.val]; if (!h) return; const msg = addShopItem({ name: h.name, cat: h.cat }); commit(); if (msg) toast(msg); },
+  'shop-share': async () => {
+    const text = `Shopping list\n\n${shopListText()}`;
+    if (navigator.share) { try { await navigator.share({ title: 'Shopping list', text }); } catch (e) { /* cancelled */ } return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('List copied – paste it into a message')).catch(() => toast('Copy not available on this device', 'error'));
+  },
+  'shop-cats': () => shopCatsModal(),
+  'scat-new': () => shopCatForm(),
+  'scat-edit': el => shopCatForm(el.dataset.id),
+  'scat-move': el => {
+    const L = state.shopCats, i = L.findIndex(c => c.id === el.dataset.id), j = i + Number(el.dataset.val);
+    if (i < 0 || j < 0 || j >= L.length) return;
+    [L[i], L[j]] = [L[j], L[i]]; commit(); shopCatsModal();
+  },
+  'scat-delete': el => {
+    const c = state.shopCats.find(x => x.id === el.dataset.id); if (!c || c.id === 'other') return;
+    const n = state.shopping.items.filter(i => i.cat === c.id).length;
+    confirmModal(`Delete “${esc(c.label)}”?${n ? ` Its ${n} item${n === 1 ? '' : 's'} will move to Other.` : ''}`, () => {
+      state.shopping.items.forEach(i => { if (i.cat === c.id) { i.cat = 'other'; touch(i); } });
+      state.shopCats = state.shopCats.filter(x => x.id !== c.id);
+      commit(); shopCatsModal();
+    });
+  },
+
   /* Vault */
   'vault-new': () => vaultForm(),
   'vault-edit': el => vaultForm(el.dataset.id),
@@ -185,6 +216,7 @@ const ACTIONS = {
   'clear-sample': () => confirmModal('Remove all sample entries? Anything you have added yourself is kept.', () => {
     const real = x => !x.sample;
     const sampleIds = new Set(state.people.filter(x => x.sample).map(x => x.id));
+    removeShopItems(state.shopping.items.filter(x => x.sample).map(x => x.id));
     state.tasks = state.tasks.filter(real); state.checklists = state.checklists.filter(real); state.people = state.people.filter(real); state.vault = state.vault.filter(real);
     state.christmas.recipients = state.christmas.recipients.filter(r => real(r) && !sampleIds.has(r.personId));
     if (state.christmas.sampleBudget) { state.christmas.budget = 0; delete state.christmas.sampleBudget; }
@@ -196,11 +228,15 @@ const ACTIONS = {
     state.tasks = [...strip(state.tasks), ...s.tasks]; state.checklists = [...strip(state.checklists), ...s.checklists];
     state.people = [...strip(state.people), ...s.people]; state.vault = [...strip(state.vault), ...s.vault];
     state.christmas.recipients = [...strip(state.christmas.recipients), ...s.christmas.recipients];
+    removeShopItems(state.shopping.items.filter(x => x.sample).map(x => x.id)); state.shopping.items.push(...s.shopping.items);
     if (!state.christmas.budget) { state.christmas.budget = s.christmas.budget; state.christmas.sampleBudget = true; }
     commit(); toast('Sample data loaded');
   }, { yesLabel: 'Load samples', danger: false }),
   'reset-all': () => confirmModal('Erase ALL data on this device? Export a backup first if unsure. If live sync is on, the empty data will also sync to your partner.', () => {
-    const keep = state.settings; state = defaultState(); state.settings = keep; commit(); toast('All data erased');
+    const keep = state.settings, gone = state.shopping.items.map(i => i.id);
+    state = defaultState(); state.settings = keep;
+    removeShopItems(gone);                     // so the other phone's copy can't bring the shopping list back
+    commit(); toast('All data erased');
   }, { yesLabel: 'Erase everything' }),
 
   /* Sync */
@@ -245,6 +281,13 @@ const FORMS = {
     state.tasks.push(touch({ id: uid(), title, due: fd.get('due') || '', priority: fd.get('priority') || 'medium', category: fd.get('category') || 'general', notes: '', done: false }));
     focusAfterRender = '[data-form="task-quick"] input[name=title]';
     commit(); toast('Task added');
+  },
+  'shop-add': (fd, form) => {
+    const text = String(fd.get('name') || '').trim(); if (!text) return;
+    const { name, qty } = parseShopInput(text);
+    const msg = addShopItem({ name, qty, cat: fd.get('cat') });
+    focusAfterRender = '[data-focus-key="shop-add"]';
+    commit(); if (msg && !msg.startsWith('Added')) toast(msg);
   },
   'cl-add-item': (fd, form) => {
     const c = byId(state.checklists, form.dataset.id); const text = String(fd.get('text') || '').trim();

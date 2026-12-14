@@ -213,7 +213,7 @@ function vaultForm(id) {
 
 function openQuickAdd() {
   const tiles = [['quick-task', 'list-todo', 'Task', 'bg-teal-50 text-teal-600'], ['cl-new', 'list-checks', 'Checklist', 'bg-sky-50 text-sky-600'], ['person-new', 'cake', 'Birthday', 'bg-violet-50 text-violet-600'],
-    ['xmas-gift-new', 'gift', 'Christmas gift', 'bg-emerald-50 text-emerald-600'], ['xmas-recipient-new', 'user-plus', 'Christmas recipient', 'bg-rose-50 text-rose-600'], ['vault-new', 'shield-check', 'Policy / account', 'bg-amber-50 text-amber-600']];
+    ['xmas-gift-new', 'gift', 'Christmas gift', 'bg-emerald-50 text-emerald-600'], ['xmas-recipient-new', 'user-plus', 'Christmas recipient', 'bg-rose-50 text-rose-600'], ['vault-new', 'shield-check', 'Policy / account', 'bg-amber-50 text-amber-600'], ['shop-new', 'shopping-cart', 'Shopping item', 'bg-orange-50 text-orange-600']];
   openModal({
     title: 'Quick add',
     body: `<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${tiles.map(([a, i, l, c]) => `
@@ -255,6 +255,65 @@ function vaultCatForm(id) {
       if (cur) Object.assign(cur, data);
       else state.vaultCats.splice(Math.max(0, state.vaultCats.length - 1), 0, { id: 'vc_' + uid(), ...data });  // keep "Other" last
       commit(); vaultCatsModal();
+    }
+  });
+}
+
+/* ---------- Shopping list ---------- */
+function shopItemForm(id) {
+  const i = id ? byId(state.shopping.items, id) : null;
+  openModal({
+    title: i ? 'Edit item' : 'Add to shopping list', submitLabel: i ? 'Save' : 'Add',
+    body: `${field('Item', inp('name', i?.name, 'required autocomplete="off" placeholder="e.g. Milk"'))}
+      <div class="grid grid-cols-2 gap-3">${field('Quantity', inp('qty', i?.qty, 'placeholder="e.g. 2 or 500g"'))}
+      ${field('Category', sel('cat', [...(i ? [] : [['auto', 'Automatic']]), ...shopCats().map(c => [c.id, c.label])], i ? shopCat(i.cat).id : 'auto'))}</div>
+      ${field('Note', inp('note', i?.note, 'placeholder="Optional – brand, size, which shop…"'))}`,
+    onSubmit: fd => {
+      const name = String(fd.get('name') || '').trim(); if (!name) return false;
+      const data = { name, qty: String(fd.get('qty') || '').trim(), cat: fd.get('cat') || 'auto', note: String(fd.get('note') || '').trim() };
+      const cur = id ? byId(state.shopping.items, id) : null;
+      if (cur) {
+        const recat = cur.cat !== data.cat || shopKey(cur.name) !== shopKey(name);
+        Object.assign(cur, data); touch(cur);
+        if (recat) noteShopHistory(cur, false);          // learn the category for next time
+        commit(); toast('Item updated');
+      } else { const msg = addShopItem(data); commit(); if (msg) toast(msg); }
+    }
+  });
+}
+
+function shopCatsModal() {
+  const L = shopCats();
+  openModal({
+    title: 'Shopping categories',
+    body: `<p class="text-sm text-slate-500">Put these in the order you walk round the shop – the list follows it. Deleting a category moves its items to “Other”.</p>
+      <ul class="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">${L.map((c, k) => {
+        const n = state.shopping.items.filter(i => shopCat(i.cat).id === c.id).length;
+        return `<li class="flex items-center gap-2 px-3 py-2">
+          <span class="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">${icon(c.icon)}</span>
+          <span class="flex-1 min-w-0"><span class="block text-sm font-medium text-slate-800 truncate">${esc(c.label)}</span><span class="block text-xs text-slate-500">${c.food ? 'Food' : 'Not food'} · ${n} item${n === 1 ? '' : 's'}</span></span>
+          <button type="button" data-action="scat-move" data-id="${c.id}" data-val="-1" class="${ICON_BTN} !w-8 !h-8" ${k === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Move up">${icon('arrow-up', 'w-3.5 h-3.5')}</button>
+          <button type="button" data-action="scat-move" data-id="${c.id}" data-val="1" class="${ICON_BTN} !w-8 !h-8" ${k === L.length - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Move down">${icon('arrow-down', 'w-3.5 h-3.5')}</button>
+          <button type="button" data-action="scat-edit" data-id="${c.id}" class="${ICON_BTN} !w-8 !h-8" aria-label="Edit">${icon('pencil', 'w-3.5 h-3.5')}</button>
+          ${c.id === 'other' ? '<span class="w-8"></span>' : `<button type="button" data-action="scat-delete" data-id="${c.id}" class="${ICON_BTN} !w-8 !h-8 hover:!text-rose-600" aria-label="Delete">${icon('trash-2', 'w-3.5 h-3.5')}</button>`}
+        </li>`; }).join('')}</ul>
+      <button type="button" data-action="scat-new" class="${BTN_SOFT} w-full">${icon('plus')}Add category</button>`
+  });
+}
+function shopCatForm(id) {
+  const c = id ? shopCats().find(x => x.id === id) : null;
+  openModal({
+    title: c ? 'Edit category' : 'New shopping category', submitLabel: c ? 'Save' : 'Add',
+    body: `${field('Name', inp('label', c?.label, 'required placeholder="e.g. Baby, Pets, World foods"'))}
+      ${chk('food', 'Food', c ? !!c.food : true, 'Shown under the Food filter (and used by meal planning later).')}
+      <div><span class="block text-sm font-medium text-slate-700 mb-1.5">Icon</span><div class="grid grid-cols-6 sm:grid-cols-8 gap-2">${SHOP_ICONS.map(n => `<label class="cursor-pointer"><input type="radio" name="icon" value="${n}" class="peer sr-only" ${(c?.icon || 'shopping-bag') === n ? 'checked' : ''}><span class="flex items-center justify-center h-10 rounded-xl ring-1 ring-slate-200 text-slate-600 peer-checked:ring-2 peer-checked:ring-teal-500 peer-checked:bg-teal-50 peer-checked:text-teal-700">${icon(n, 'w-5 h-5')}</span></label>`).join('')}</div></div>`,
+    onSubmit: fd => {
+      const data = { label: String(fd.get('label') || '').trim(), icon: fd.get('icon') || 'shopping-bag', food: fd.get('food') === 'on' };
+      if (!data.label) return false;
+      const cur = id ? state.shopCats.find(x => x.id === id) : null;
+      if (cur) Object.assign(cur, data);
+      else state.shopCats.splice(Math.max(0, state.shopCats.length - 1), 0, { id: 'sc_' + uid(), ...data });  // keep "Other" last
+      commit(); shopCatsModal();
     }
   });
 }

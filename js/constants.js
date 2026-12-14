@@ -11,7 +11,7 @@ const CLIENT_ID  = localStorage.getItem(CLIENT_KEY) || (() => {
   return id;
 })();
 
-const TITLES = { dashboard: 'Home', tasks: 'Tasks & Checklists', birthdays: 'Birthdays', christmas: 'Christmas Planner', vault: 'Household Vault', settings: 'Settings', tools: 'Other tools', finance: 'Finance planner' };
+const TITLES = { dashboard: 'Home', tasks: 'Tasks & Checklists', shopping: 'Shopping list', birthdays: 'Birthdays', christmas: 'Christmas Planner', vault: 'Household Vault', settings: 'Settings', tools: 'Other tools', finance: 'Finance planner' };
 
 const PRIORITIES = {
   high:   { label: 'High',   cls: 'bg-rose-50 text-rose-700 ring-rose-200',    rank: 0 },
@@ -112,6 +112,9 @@ const SECTIONS = [
   { id: 'tasks', label: 'Tasks', title: 'Tasks & checklists', icon: 'list-checks', tone: 'bg-sky-50 text-sky-600', place: 'main',
     desc: 'Household to-dos, errands and reusable checklists.',
     status: () => { const n = state.tasks.filter(t => !t.done).length; return `${n} open task${n === 1 ? '' : 's'}`; } },
+  { id: 'shopping', label: 'Shopping', title: 'Shopping list', icon: 'shopping-cart', tone: 'bg-orange-50 text-orange-600', place: 'main',
+    desc: 'Food shop and anything else you need to buy – add things as you run out.',
+    status: () => { const n = state.shopping.items.filter(i => !i.done).length; return n ? `${n} item${n === 1 ? '' : 's'} to buy` : 'Nothing on the list'; } },
   { id: 'birthdays', label: 'Birthdays', title: 'Birthdays', icon: 'cake', tone: 'bg-pink-50 text-pink-600', place: 'main',
     desc: 'Birthdays, gift ideas, cards and gift history for the people you buy for.',
     status: () => { const p = state.people.filter(x => x.dob).sort((a, b) => nextBirthday(a).days - nextBirthday(b).days)[0];
@@ -126,3 +129,33 @@ const SECTIONS = [
     desc: 'Joint take-home budget, regular outgoings, annual bills pot and savings allocation – with a bank CSV regular-payment finder.',
     status: () => { const s = finStats(); return s.income ? `Left to spend: ${money(s.left)} a month` : 'Not set up yet'; } }
 ];
+
+
+/* ---- Shopping list categories: the starting set – users can rename, reorder (to match the shop) and add (state.shopCats).
+        `food` separates the food shop from other things to buy. ---- */
+const DEFAULT_SHOP_CATS = [
+  { id: 'fruitveg',   label: 'Fruit & veg',          icon: 'apple',         food: true },
+  { id: 'bakery',     label: 'Bakery',               icon: 'croissant',     food: true },
+  { id: 'meat',       label: 'Meat & fish',          icon: 'beef',          food: true },
+  { id: 'dairy',      label: 'Dairy, eggs & chilled', icon: 'milk',         food: true },
+  { id: 'cupboard',   label: 'Food cupboard',        icon: 'wheat',         food: true },
+  { id: 'frozen',     label: 'Frozen',               icon: 'snowflake',     food: true },
+  { id: 'drinks',     label: 'Drinks',               icon: 'cup-soda',      food: true },
+  { id: 'household',  label: 'Household & cleaning', icon: 'spray-can',     food: false },
+  { id: 'toiletries', label: 'Health & beauty',      icon: 'bath',          food: false },
+  { id: 'other',      label: 'Other',                icon: 'shopping-bag',  food: false }   // 'other' is permanent (fallback)
+];
+const SHOP_ICONS = ['apple', 'croissant', 'beef', 'fish', 'milk', 'egg', 'wheat', 'snowflake', 'cup-soda', 'wine', 'cookie', 'candy', 'baby', 'dog', 'cat',
+  'spray-can', 'bath', 'pill', 'shirt', 'gift', 'pen-line', 'hammer', 'lamp', 'flower', 'shopping-bag'];
+/** Words used to guess a category for a new item (whole words, plurals allowed). Longest match wins; "frozen" always wins. */
+const SHOP_KEYWORDS = {
+  drinks: 'juice|squash|water|coke|cola|lemonade|beer|lager|cider|wine|gin|vodka|whisky|rum|prosecco|tea bags|tea|coffee|hot chocolate',
+  household: 'toilet roll|loo roll|kitchen roll|bin bags|bin liners|washing up liquid|dishwasher tablets|laundry|washing powder|detergent|fabric conditioner|bleach|cleaner|sponges|sponge|foil|cling film|baking paper|light bulb|lightbulb|batteries|candles|matches|tissues|kitchen towel',
+  toiletries: 'shampoo|conditioner|shower gel|body wash|soap|hand wash|toothpaste|toothbrush|mouthwash|deodorant|razor|razors|paracetamol|ibuprofen|plasters|sun cream|suncream|moisturiser|nappies|baby wipes|wipes|cotton buds|cotton wool|tampons|sanitary towels|vitamins',
+  dairy: 'milk|butter|cheese|cheddar|mozzarella|parmesan|yoghurt|yogurt|cream|double cream|single cream|eggs|egg|creme fraiche|custard|margarine|houmous|hummus|coleslaw|quiche',
+  meat: 'chicken|beef|mince|pork|lamb|bacon|sausages|sausage|ham|turkey|steak|salmon|cod|haddock|tuna|fish|prawns|gammon|chorizo|salami|pepperoni',
+  bakery: 'bread|loaf|rolls|baguette|croissants|croissant|bagels|bagel|wraps|tortillas|pitta|naan|crumpets|muffins|teacakes|cake',
+  fruitveg: 'apple|apples|banana|orange|lemon|lime|grapes|strawberries|raspberries|blueberries|berries|pear|peach|plum|melon|mango|pineapple|kiwi|avocado|tomato|potato|sweet potato|onion|red onion|spring onion|garlic|carrot|broccoli|cauliflower|cabbage|lettuce|salad|spinach|kale|cucumber|pepper|mushroom|courgette|aubergine|leek|celery|parsnip|sweetcorn|coriander|parsley|basil|ginger|chilli|squash|butternut squash|beetroot|swede|rocket|green beans|peas',
+  cupboard: 'pasta|spaghetti|penne|rice|flour|sugar|cereal|oats|porridge|beans|baked beans|tinned tomatoes|chopped tomatoes|passata|stock|stock cubes|chicken stock|gravy|sauce|pasta sauce|ketchup|mayo|mayonnaise|oil|olive oil|vinegar|salt|black pepper|spices|noodles|soup|biscuits|crisps|chocolate|jam|honey|peanut butter|marmite|lentils|chickpeas|coconut milk|nuts|tinned tuna|cereal bars',
+  frozen: 'frozen|ice cream|ice lollies|fish fingers|oven chips|ice cubes|frozen peas'
+};

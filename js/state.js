@@ -24,6 +24,8 @@ function defaultState() {
     christmas: { year: new Date().getFullYear(), budget: 0, recipients: [], archive: [] },
     vault: [],
     vaultCats: clone(DEFAULT_VAULT_CATS),
+    shopping: { items: [], deleted: {}, history: {} },
+    shopCats: clone(DEFAULT_SHOP_CATS),
     finance: defaultFinance(),
     menuPlace: defaultMenuPlace(),   // { sectionId: 'main' | 'tools' } – shared by the household
     menuOrder: SECTIONS.map(x => x.id),
@@ -104,6 +106,9 @@ function sampleState() {
     { id: uid(), category: 'life', name: 'Joint term life cover', provider: 'Legal & General', accountNo: 'LG-889023', renewalDate: '', cost: 24.5, costPeriod: 'monthly', autoRenew: true,
       location: 'Fireproof box under the stairs', url: 'https://www.legalandgeneral.com', notes: '25-year term, decreasing cover linked to mortgage.', ...S }
   ];
+  const shop = [['Semi-skimmed milk', '2', 'dairy'], ['Bananas', '', 'fruitveg'], ['Chicken thighs', '1kg', 'meat'], ['Sourdough loaf', '', 'bakery'],
+    ['Chopped tomatoes', '4', 'cupboard'], ['Dishwasher tablets', '', 'household'], ['Toothpaste', '', 'toiletries'], ['Birthday card for James', '', 'other']];
+  s.shopping.items = shop.map(([name, qty, cat], k) => ({ id: uid(), name, qty, cat, note: '', done: k === 1, source: 'manual', ...S, updatedAt: Date.now() }));
   return s;
 }
 
@@ -112,7 +117,8 @@ let ui = {
   taskFilter: 'open', taskCat: 'all', tasksTab: 'tasks',
   clCollapsed: {}, personOpen: {},
   xmasFilter: 'all', xmasOpen: {}, vaultCat: 'all', vaultSearch: '',
-  finTab: 'overview', finOutFilter: 'all'
+  finTab: 'overview', finOutFilter: 'all',
+  shopFilter: 'all'
 };
 
 /** Fill in any missing keys so older/imported data never crashes the UI. */
@@ -141,7 +147,24 @@ function normalise(raw) {
   const mp = s.menuPlace && typeof s.menuPlace === 'object' ? s.menuPlace : {};
   s.menuPlace = Object.fromEntries(SECTIONS.map(x => [x.id, mp[x.id] === 'main' || mp[x.id] === 'tools' ? mp[x.id] : x.place]));
   const ids = SECTIONS.map(x => x.id), mo = Array.isArray(s.menuOrder) ? s.menuOrder : [];
-  s.menuOrder = [...mo.filter((id, i) => ids.includes(id) && mo.indexOf(id) === i), ...ids.filter(id => !mo.includes(id))];
+  const order = mo.filter((id, i) => ids.includes(id) && mo.indexOf(id) === i);
+  ids.forEach((id, k) => {                        // a newly added section slots in after its neighbour in the default order
+    if (order.includes(id)) return;
+    const prev = ids.slice(0, k).reverse().find(p => order.includes(p));
+    order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, id);
+  });
+  s.menuOrder = order;
+  const sh = s.shopping && typeof s.shopping === 'object' && !Array.isArray(s.shopping) ? s.shopping : {};
+  const tooOld = Date.now() - SHOP_TOMBSTONE_DAYS * 864e5;
+  s.shopping = {
+    items: (Array.isArray(sh.items) ? sh.items : []).filter(i => i && i.id && i.name)
+      .map(i => ({ id: i.id, name: String(i.name), qty: String(i.qty || ''), cat: i.cat || 'other', note: String(i.note || ''), done: !!i.done, source: i.source || 'manual', ...(i.sample ? { sample: true } : {}), updatedAt: Number(i.updatedAt) || 0 })),
+    deleted: Object.fromEntries(Object.entries(sh.deleted && typeof sh.deleted === 'object' ? sh.deleted : {}).filter(([, t]) => Number(t) > tooOld)),
+    history: Object.fromEntries(Object.entries(sh.history && typeof sh.history === 'object' ? sh.history : {})
+      .filter(([, h]) => h && h.name).sort(([, a], [, b]) => (b.last || 0) - (a.last || 0)).slice(0, SHOP_HISTORY_MAX))
+  };
+  s.shopCats = (Array.isArray(s.shopCats) && s.shopCats.length ? s.shopCats : clone(DEFAULT_SHOP_CATS)).filter(c => c && c.id && c.label);
+  if (!s.shopCats.some(c => c.id === 'other')) s.shopCats.push({ id: 'other', label: 'Other', icon: 'shopping-bag', food: false });
   s.settings = Object.assign(defaultState().settings, s.settings || {});
   const oldSync = s.settings.sync || {};
   s.settings.sync = { enabled: !!oldSync.enabled, householdId: String(oldSync.householdId || ''), lastSync: oldSync.lastSync || null };

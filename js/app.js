@@ -23,7 +23,7 @@ function renderNav(r) {
       <span class="w-12 h-7 rounded-full flex items-center justify-center ${mobR === n.id ? 'bg-teal-50' : ''}">${icon(n.icon, 'w-5 h-5')}</span>${n.label}</a>`).join('');
 }
 
-const VIEWS = { dashboard: renderDashboard, tasks: renderTasks, birthdays: renderBirthdays, christmas: renderChristmas, vault: renderVault, settings: renderSettings, tools: renderTools, finance: renderFinance };
+const VIEWS = { dashboard: renderDashboard, tasks: renderTasks, shopping: renderShopping, birthdays: renderBirthdays, christmas: renderChristmas, vault: renderVault, settings: renderSettings, tools: renderTools, finance: renderFinance };
 
 function render() {
   renderDeferred = false;

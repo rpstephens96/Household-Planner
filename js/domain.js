@@ -128,3 +128,91 @@ function sortTasks(a, b) {
   if (ad !== bd) return ad < bd ? -1 : 1;
   return (PRIORITIES[a.priority]?.rank ?? 1) - (PRIORITIES[b.priority]?.rank ?? 1);
 }
+
+/* ---------- Shopping list ----------
+   state.shopping = { items: [...], deleted: { id: deletedAt }, history: { key: { name, cat, n, last } } }
+   Items are merged one by one during sync (see mergeShopping), so two phones adding and ticking at the
+   same time – or one phone offline in the shop – don't overwrite each other. Deletions leave a dated
+   marker in `deleted` so a removed item can't come back from the other phone's copy. */
+const SHOP_TOMBSTONE_DAYS = 60, SHOP_HISTORY_MAX = 300;
+function shopCats() { return (state && Array.isArray(state.shopCats) && state.shopCats.length) ? state.shopCats : DEFAULT_SHOP_CATS; }
+function shopCat(id) { const L = shopCats(); return L.find(c => c.id === id) || L.find(c => c.id === 'other') || DEFAULT_SHOP_CATS[DEFAULT_SHOP_CATS.length - 1]; }
+const shopKey = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** "2 milk", "2x milk", "500g mince", "milk x2", "mince 500g" → { name, qty }. */
+const QTY_RE = '\\d+(?:[.,]\\d+)?\\s*(?:x|kg|g|ml|l|ltr|litres?|pk|packs?|tins?|bags?|bottles?|boxes?)?';
+function parseShopInput(text) {
+  let s = String(text || '').trim().replace(/\s+/g, ' '), qty = '', m;
+  if ((m = s.match(new RegExp(`^(${QTY_RE})\\s+(.+)$`, 'i')))) { qty = m[1]; s = m[2]; }
+  else if ((m = s.match(new RegExp(`^(.+?)\\s+(x\\s*\\d+|${QTY_RE})$`, 'i')))) { s = m[1]; qty = m[2]; }
+  qty = qty.replace(/^x\s*(\d+)$/i, '$1').replace(/^(\d+)\s*x$/i, '$1').replace(/\s+/g, ' ');
+  return { name: s.charAt(0).toUpperCase() + s.slice(1), qty };
+}
+
+let SHOP_MATCHERS = null;
+/** Best category for a new item: what you chose last time, else a keyword match, else "Other". */
+function guessShopCat(name) {
+  const key = shopKey(name), ids = shopCats().map(c => c.id);
+  const h = state.shopping.history[key];
+  if (h && ids.includes(h.cat)) return h.cat;
+  if (/\bfrozen\b/.test(key) && ids.includes('frozen')) return 'frozen';
+  SHOP_MATCHERS ||= Object.entries(SHOP_KEYWORDS).flatMap(([cat, words]) => words.split('|').map(w => ({ cat, len: w.length,
+    re: new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?\\b`) }))).sort((a, b) => b.len - a.len);
+  const hit = SHOP_MATCHERS.find(m => ids.includes(m.cat) && m.re.test(key));
+  return hit ? hit.cat : 'other';
+}
+
+/** Remember an item for "Buy again" suggestions and future category guesses. */
+function noteShopHistory(item, count = true) {
+  const H = state.shopping.history, key = shopKey(item.name), cur = H[key] || { n: 0 };
+  H[key] = { name: item.name, cat: item.cat, n: (cur.n || 0) + (count ? 1 : 0), last: Date.now() };
+}
+
+/** Add an item, or – if it's already on the list – say so (and un-tick it if it was in the trolley). Returns a message. */
+function addShopItem({ name, qty = '', cat = '', note = '', source = 'manual' }) {
+  name = String(name || '').trim(); if (!name) return null;
+  const key = shopKey(name), existing = state.shopping.items.find(i => shopKey(i.name) === key);
+  if (existing) {
+    if (qty) existing.qty = qty;
+    if (existing.done) { existing.done = false; touch(existing); return `${existing.name} is back on the list`; }
+    touch(existing); return `${existing.name} is already on the list${qty ? ` – quantity set to ${qty}` : ''}`;
+  }
+  const item = touch({ id: uid(), name, qty, cat: cat && cat !== 'auto' ? cat : guessShopCat(name), note, done: false, source });
+  state.shopping.items.push(item);
+  noteShopHistory(item);
+  return `Added ${name}`;
+}
+
+function removeShopItems(ids) {
+  const gone = new Set(ids), now = Date.now();
+  state.shopping.items = state.shopping.items.filter(i => !gone.has(i.id));
+  ids.forEach(id => { state.shopping.deleted[id] = now; });
+}
+
+/** Most-bought things not currently waiting on the list. */
+function shopBuyAgain(limit = 12) {
+  const onList = new Set(state.shopping.items.filter(i => !i.done).map(i => shopKey(i.name)));
+  return Object.entries(state.shopping.history).filter(([k]) => !onList.has(k))
+    .sort(([, a], [, b]) => (b.n - a.n) || (b.last - a.last)).slice(0, limit);
+}
+
+/** Item-level merge of two shopping lists. Keeps `base`'s order (so merging in nothing new returns an identical copy). */
+function mergeShopping(base, other) {
+  const deleted = { ...base.deleted };
+  Object.entries(other.deleted || {}).forEach(([id, t]) => { if (!(deleted[id] >= t)) deleted[id] = t; });
+  const theirs = new Map((other.items || []).map(i => [i.id, i])), seen = new Set();
+  const items = base.items.map(i => { seen.add(i.id); const o = theirs.get(i.id); return o && (o.updatedAt || 0) > (i.updatedAt || 0) ? o : i; });
+  (other.items || []).forEach(i => { if (!seen.has(i.id)) items.push(i); });
+  const history = { ...base.history };
+  Object.entries(other.history || {}).forEach(([k, h]) => { if (!history[k] || (h.last || 0) > (history[k].last || 0)) history[k] = h; });
+  return { items: items.filter(i => !(deleted[i.id] >= (i.updatedAt || 0))), deleted, history };
+}
+
+/** Plain-text list for sharing, grouped in shop order. */
+function shopListText() {
+  const open = state.shopping.items.filter(i => !i.done);
+  return shopCats().map(c => {
+    const g = open.filter(i => shopCat(i.cat).id === c.id);
+    return g.length ? `${c.label}\n${g.map(i => `- ${i.name}${i.qty ? ` (${i.qty})` : ''}${i.note ? ` – ${i.note}` : ''}`).join('\n')}` : '';
+  }).filter(Boolean).join('\n\n');
+}

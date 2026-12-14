@@ -1,7 +1,7 @@
 # Home Hub
 
-A static household organiser for tasks, birthdays, Christmas, household records,
-and finances. The browser app uses HTML, CSS, and JavaScript; Firebase provides
+A static household organiser for tasks, shopping, birthdays, Christmas, household
+records, and finances. The browser app uses HTML, CSS, and JavaScript; Firebase provides
 Google sign-in and optional household synchronisation. There is no build step or
 application server.
 
@@ -58,6 +58,14 @@ household ID to access the existing shared data.
 - Add task categories from the Tasks page. Categories are shared and included
   in backups.
 - Use the up and down buttons beside checklist items to change their order.
+- The shopping list is shared by the household. Type items such as `2 milk` or
+  `mince 500g` and the quantity and category are filled in; correcting an item's
+  category is remembered for next time. Reorder categories (Shopping →
+  Categories) to match the shop's layout. Unlike the rest of the data, which
+  syncs whole-document with the latest save winning, the shopping list is merged
+  item by item, so two phones can add and tick items at the same time, or one
+  can be offline in the shop. Removed items are remembered for 60 days so they
+  cannot reappear from another device's copy.
 - Christmas recipients start in progress; use **Mark complete** when you have
   finished buying for someone. Expand a recipient to view or edit their gifts.
   Existing recipients must also be marked complete manually; a purchased gift

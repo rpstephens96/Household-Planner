@@ -87,8 +87,10 @@ function applyImport(mode) {
   const data = pendingImport; pendingImport = null;
   if (!data) return;
   if (mode === 'replace') {
-    const keep = state.settings;
+    const keep = state.settings, before = state.shopping.items.map(i => i.id);
     state = normalise({ ...clone(data), settings: keep });
+    const kept = new Set(state.shopping.items.map(i => i.id));
+    removeShopItems(before.filter(id => !kept.has(id)));   // so sync doesn't bring back items the backup doesn't have
   } else {
     const inc = normalise(clone(data));
     state.tasks = mergeArrays(state.tasks, inc.tasks);
@@ -97,6 +99,7 @@ function applyImport(mode) {
     state.people = mergeArrays(state.people, inc.people);
     state.vault = mergeArrays(state.vault, inc.vault);
     state.vaultCats = mergeArrays(state.vaultCats, inc.vaultCats);
+    state.shopping = mergeShopping(state.shopping, inc.shopping);
     ['incomes', 'outgoings', 'pots', 'incomeCats', 'outCats'].forEach(k => { state.finance[k] = mergeArrays(state.finance[k], inc.finance[k]); });
     if (inc.christmas.year === state.christmas.year) {
       state.christmas.recipients = mergeArrays(state.christmas.recipients, inc.christmas.recipients);

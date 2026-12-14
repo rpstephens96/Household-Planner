@@ -67,7 +67,7 @@ function renderDashboard() {
   const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const activeLists = state.checklists.filter(c => c.items.length && c.items.some(i => i.done) && c.items.some(i => !i.done));
 
-  const quick = [['quick-task', 'list-todo', 'Task'], ['person-new', 'cake', 'Birthday'], ['xmas-gift-new', 'gift', 'Christmas gift'], ['vault-new', 'shield-check', 'Policy / account'], ['cl-new', 'list-checks', 'Checklist']];
+  const quick = [['quick-task', 'list-todo', 'Task'], ['shop-new', 'shopping-cart', 'Shopping item'], ['person-new', 'cake', 'Birthday'], ['xmas-gift-new', 'gift', 'Christmas gift'], ['vault-new', 'shield-check', 'Policy / account'], ['cl-new', 'list-checks', 'Checklist']];
 
   return `
   <div class="mb-6">
