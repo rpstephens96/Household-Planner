@@ -37,15 +37,22 @@ function renderSettings() {
 
     <section class="${CARD} p-5">
       <h3 class="font-semibold text-slate-900 flex items-center gap-2 mb-1">${icon('layout-grid', 'w-5 h-5 text-violet-600')} Menu layout</h3>
-      <p class="text-sm text-slate-500 mb-4">Keep everyday sections in the main menu and move occasional ones (like Christmas out of season) to <a href="#/tools" class="text-teal-700 hover:underline">Other tools</a>. Shared with everyone in the household.</p>
-      <ul class="space-y-2">${SECTIONS.map(x => { const place = inTools(x.id) ? 'tools' : 'main'; return `
-        <li class="flex items-center gap-3">
-          <span class="w-8 h-8 rounded-lg ${x.tone} flex items-center justify-center shrink-0">${icon(x.icon)}</span>
-          <span class="flex-1 min-w-0 text-sm font-medium text-slate-800 truncate">${x.title}</span>
-          <div class="flex rounded-lg bg-slate-100 p-0.5 shrink-0" role="group" aria-label="${x.title} location">
-            ${[['main', 'Main menu'], ['tools', 'Other tools']].map(([v, l]) => `<button type="button" data-action="menu-place" data-id="${x.id}" data-val="${v}" aria-pressed="${place === v}" class="rounded-md px-2.5 py-1 text-xs font-medium transition ${place === v ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}">${l}</button>`).join('')}
+      <p class="text-sm text-slate-500 mb-4">Keep everyday sections in the main menu and move occasional ones (like Christmas out of season) to <a href="#/tools" class="text-teal-700 hover:underline">Other tools</a>. Use the arrows to set the order – the phone's bottom bar shows the first ${PHONE_BAR_SLOTS} main-menu sections, and the rest are under More. Shared with everyone in the household.</p>
+      <ul class="space-y-2">${(() => { const L = orderedSections(), barIds = mainSections().bar.map(x => x.id); return L.map((x, i) => { const place = inTools(x.id) ? 'tools' : 'main'; return `
+        <li class="flex items-center gap-2">
+          <div class="flex flex-col shrink-0">
+            <button type="button" data-action="menu-move" data-id="${x.id}" data-val="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${x.title} up" class="w-7 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none">${icon('chevron-up', 'w-4 h-4')}</button>
+            <button type="button" data-action="menu-move" data-id="${x.id}" data-val="1" ${i === L.length - 1 ? 'disabled' : ''} aria-label="Move ${x.title} down" class="w-7 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none">${icon('chevron-down', 'w-4 h-4')}</button>
           </div>
-        </li>`; }).join('')}
+          <span class="w-8 h-8 rounded-lg ${x.tone} flex items-center justify-center shrink-0">${icon(x.icon)}</span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-sm font-medium text-slate-800 truncate">${x.title}</span>
+            ${barIds.includes(x.id) ? `<span class="inline-flex items-center gap-1 text-[11px] text-teal-700">${icon('smartphone', 'w-3 h-3')}Phone bar</span>` : place === 'main' ? `<span class="inline-flex items-center gap-1 text-[11px] text-slate-500">${icon('smartphone', 'w-3 h-3')}Under More on phones</span>` : ''}
+          </span>
+          <div class="flex rounded-lg bg-slate-100 p-0.5 shrink-0" role="group" aria-label="${x.title} location">
+            ${[['main', 'Main', 'Main menu'], ['tools', 'Tools', 'Other tools']].map(([v, short, full]) => `<button type="button" data-action="menu-place" data-id="${x.id}" data-val="${v}" aria-pressed="${place === v}" class="rounded-md px-2.5 py-1 text-xs font-medium transition ${place === v ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-700'}"><span class="sm:hidden">${short}</span><span class="hidden sm:inline">${full}</span></button>`).join('')}
+          </div>
+        </li>`; }).join(''); })()}
       </ul>
     </section>
 

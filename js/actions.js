@@ -16,6 +16,11 @@ const ACTIONS = {
     state.menuPlace[x.id] = val; commit();
     toast(`${x.title} moved to ${val === 'tools' ? 'Other tools' : 'the main menu'}`);
   },
+  'menu-move': el => {
+    const L = state.menuOrder, i = L.indexOf(el.dataset.id), j = i + Number(el.dataset.val);
+    if (i < 0 || j < 0 || j >= L.length) return;
+    [L[i], L[j]] = [L[j], L[i]]; commit();
+  },
   'select-all': () => $$('#modal-form input[name=pid]').forEach(c => { c.checked = true; }),
 
   /* Tasks */

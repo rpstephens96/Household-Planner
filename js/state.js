@@ -3,6 +3,15 @@
 /** Where each movable section lives. Stored as a full map (never an empty array, which Firebase would drop). */
 function defaultMenuPlace() { return Object.fromEntries(SECTIONS.map(x => [x.id, x.place])); }
 const inTools = id => !!(state && state.menuPlace && state.menuPlace[id] === 'tools');
+/** Sections in the household's chosen order (state.menuOrder always lists every section once). */
+const orderedSections = () => (state && Array.isArray(state.menuOrder) ? state.menuOrder : SECTIONS.map(x => x.id)).map(id => SECTIONS.find(x => x.id === id)).filter(Boolean);
+const PHONE_BAR_SLOTS = 3;   // phone bottom bar: Home + this many main-menu sections + More
+/** Main-menu sections that fit on the phone bar, and the ones that overflow onto the More page. */
+function mainSections() {
+  const main = orderedSections().filter(x => !inTools(x.id));
+  return { bar: main.slice(0, PHONE_BAR_SLOTS), overflow: main.slice(PHONE_BAR_SLOTS) };
+}
+const inOverflow = id => mainSections().overflow.some(x => x.id === id);
 
 function defaultState() {
   return {
@@ -17,6 +26,7 @@ function defaultState() {
     vaultCats: clone(DEFAULT_VAULT_CATS),
     finance: defaultFinance(),
     menuPlace: defaultMenuPlace(),   // { sectionId: 'main' | 'tools' } – shared by the household
+    menuOrder: SECTIONS.map(x => x.id),
     settings: { sync: { enabled: false, householdId: '', lastSync: null } },
     meta: { updatedAt: Date.now(), updatedBy: CLIENT_ID }
   };
@@ -130,6 +140,8 @@ function normalise(raw) {
   s.finance = f;
   const mp = s.menuPlace && typeof s.menuPlace === 'object' ? s.menuPlace : {};
   s.menuPlace = Object.fromEntries(SECTIONS.map(x => [x.id, mp[x.id] === 'main' || mp[x.id] === 'tools' ? mp[x.id] : x.place]));
+  const ids = SECTIONS.map(x => x.id), mo = Array.isArray(s.menuOrder) ? s.menuOrder : [];
+  s.menuOrder = [...mo.filter((id, i) => ids.includes(id) && mo.indexOf(id) === i), ...ids.filter(id => !mo.includes(id))];
   s.settings = Object.assign(defaultState().settings, s.settings || {});
   const oldSync = s.settings.sync || {};
   s.settings.sync = { enabled: !!oldSync.enabled, householdId: String(oldSync.householdId || ''), lastSync: oldSync.lastSync || null };

@@ -3,23 +3,24 @@
 let focusAfterRender = null, renderDeferred = false, appBooted = false;
 const route = () => { const r = (location.hash.match(/^#\/(\w+)/) || [])[1]; return TITLES[r] ? r : 'dashboard'; };
 
-/** Main menu: Home, the sections the household keeps in the main menu, then "Other tools" (if anything lives there) and Settings. */
-function navItems() {
-  const main = SECTIONS.filter(x => !inTools(x.id)).map(x => ({ id: x.id, label: x.label, icon: x.icon }));
-  const tools = SECTIONS.some(x => inTools(x.id)) ? [{ id: 'tools', label: 'Other tools', short: 'More', icon: 'layout-grid' }] : [];
-  return [{ id: 'dashboard', label: 'Home', icon: 'house' }, ...main, ...tools, { id: 'settings', label: 'Settings', icon: 'settings', desktopOnly: true }];
-}
+const HOME_NAV = { id: 'dashboard', label: 'Home', icon: 'house' };
+const navOf = x => ({ id: x.id, label: x.label, icon: x.icon });
 
 function renderNav(r) {
-  if (inTools(r)) r = 'tools';                      // sections moved to Other tools highlight that entry
-  const items = navItems(), mobile = items.filter(n => !n.desktopOnly);
-  $('#side-nav').innerHTML = items.map(n => `
-    <a href="#/${n.id}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${r === n.id ? 'bg-teal-50 text-teal-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
-      ${icon(n.icon, 'w-5 h-5 ' + (r === n.id ? 'text-teal-600' : 'text-slate-400'))}${n.label}</a>`).join('');
+  const { bar, overflow } = mainSections(), anyTools = SECTIONS.some(x => inTools(x.id));
+  // Desktop sidebar has room for everything: Home, every main-menu section, Other tools (if used), Settings.
+  const side = [HOME_NAV, ...bar.map(navOf), ...overflow.map(navOf),
+    ...(anyTools ? [{ id: 'tools', label: 'Other tools', icon: 'layout-grid' }] : []), { id: 'settings', label: 'Settings', icon: 'settings' }];
+  // Phone bar is capped at 5: Home, the first PHONE_BAR_SLOTS main-menu sections, then More (overflow + Other tools).
+  const mobile = [HOME_NAV, ...bar.map(navOf), ...(anyTools || overflow.length ? [{ id: 'tools', label: 'More', icon: 'layout-grid' }] : [])];
+  const sideR = inTools(r) ? 'tools' : r, mobR = inTools(r) || inOverflow(r) ? 'tools' : r;
+  $('#side-nav').innerHTML = side.map(n => `
+    <a href="#/${n.id}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${sideR === n.id ? 'bg-teal-50 text-teal-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
+      ${icon(n.icon, 'w-5 h-5 ' + (sideR === n.id ? 'text-teal-600' : 'text-slate-400'))}${n.label}</a>`).join('');
   $('#bottom-nav-inner').style.gridTemplateColumns = `repeat(${mobile.length}, minmax(0, 1fr))`;
   $('#bottom-nav-inner').innerHTML = mobile.map(n => `
-    <a href="#/${n.id}" class="flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${r === n.id ? 'text-teal-700' : 'text-slate-500'}">
-      <span class="w-12 h-7 rounded-full flex items-center justify-center ${r === n.id ? 'bg-teal-50' : ''}">${icon(n.icon, 'w-5 h-5')}</span>${n.short || n.label}</a>`).join('');
+    <a href="#/${n.id}" class="flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${mobR === n.id ? 'text-teal-700' : 'text-slate-500'}">
+      <span class="w-12 h-7 rounded-full flex items-center justify-center ${mobR === n.id ? 'bg-teal-50' : ''}">${icon(n.icon, 'w-5 h-5')}</span>${n.label}</a>`).join('');
 }
 
 const VIEWS = { dashboard: renderDashboard, tasks: renderTasks, birthdays: renderBirthdays, christmas: renderChristmas, vault: renderVault, settings: renderSettings, tools: renderTools, finance: renderFinance };
@@ -30,7 +31,9 @@ function render() {
   $('#page-title').textContent = TITLES[r];
   document.title = `${TITLES[r]} · Home Hub`;
   renderNav(r);
-  const back = inTools(r) ? `<a href="#/tools" class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3">${icon('arrow-left')}Other tools</a>` : '';
+  const backCls = 'inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 mb-3';
+  const back = inTools(r) ? `<a href="#/tools" class="${backCls}">${icon('arrow-left')}Other tools</a>`
+    : inOverflow(r) ? `<a href="#/tools" class="${backCls} md:hidden">${icon('arrow-left')}More</a>` : '';   // phone only: it's in the sidebar on desktop
   try { $('#view').innerHTML = `<div class="anim-fade">${back}${VIEWS[r]()}</div>`; }
   catch (err) { console.error(err); $('#view').innerHTML = `<div class="${CARD} p-6 text-rose-700">Something went wrong displaying this page: ${esc(err.message)}. Try Settings → Export, then reload.</div>`; }
   updateSyncIndicators();
