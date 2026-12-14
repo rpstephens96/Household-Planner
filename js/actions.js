@@ -285,7 +285,7 @@ const FORMS = {
   'shop-add': (fd, form) => {
     const text = String(fd.get('name') || '').trim(); if (!text) return;
     const { name, qty } = parseShopInput(text);
-    const msg = addShopItem({ name, qty, cat: fd.get('cat') });
+    const msg = addShopItem({ name, qty });          // category is guessed (and learned from edits)
     focusAfterRender = '[data-focus-key="shop-add"]';
     commit(); if (msg && !msg.startsWith('Added')) toast(msg);
   },

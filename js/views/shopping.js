@@ -13,7 +13,10 @@ function renderShopping() {
       <input name="name" required autocomplete="off" list="shop-suggest" enterkeyhint="done" placeholder="Add an item… e.g. 2 milk" class="${INPUT} flex-1" data-focus-key="shop-add">
       <button type="submit" class="${BTN_PRIMARY} shrink-0">${icon('plus')}<span class="hidden sm:inline">Add</span></button>
     </div>
-    <div class="mt-2">${sel('cat', [['auto', 'Category: automatic'], ...shopCats().map(c => [c.id, c.label])], 'auto').replace(INPUT, INPUT + ' !py-2')}</div>
+    <div class="flex gap-2 mt-2">
+      ${open.length ? `<button type="button" data-action="shop-share" class="${BTN_GHOST} !py-1.5 !text-xs">${icon('share-2', 'w-3.5 h-3.5')}Share list</button>` : ''}
+      <button type="button" data-action="shop-cats" class="${BTN_GHOST} !py-1.5 !text-xs">${icon('tags', 'w-3.5 h-3.5')}Categories</button>
+    </div>
     <datalist id="shop-suggest">${Object.values(state.shopping.history).map(h => `<option value="${esc(h.name)}">`).join('')}</datalist>
   </form>
 
@@ -23,13 +26,7 @@ function renderShopping() {
       ${again.map(([k, h]) => `<button type="button" data-action="shop-again" data-val="${esc(k)}" class="shrink-0 ${BTN_GHOST} !rounded-full !py-1.5 !text-xs">${icon('plus', 'w-3.5 h-3.5 text-teal-600')}${esc(h.name)}</button>`).join('')}
     </div></div>` : ''}
 
-  <div class="flex flex-wrap items-center gap-2 mb-4">
-    <div class="flex-1 min-w-0">${filterPills([['all', 'All', open.length], ['food', 'Food', open.filter(isFood).length], ['other', 'Other things', open.filter(i => !isFood(i)).length]], ui.shopFilter, 'shop-filter')}</div>
-    <div class="flex gap-2 shrink-0">
-      ${open.length ? `<button type="button" data-action="shop-share" class="${BTN_GHOST} !py-1.5 !text-xs">${icon('share-2', 'w-3.5 h-3.5')}Share</button>` : ''}
-      <button type="button" data-action="shop-cats" class="${BTN_GHOST} !py-1.5 !text-xs">${icon('tags', 'w-3.5 h-3.5')}Categories</button>
-    </div>
-  </div>
+  <div class="mb-4">${filterPills([['all', 'All', open.length], ['food', 'Food', open.filter(isFood).length], ['other', 'Other things', open.filter(i => !isFood(i)).length]], ui.shopFilter, 'shop-filter')}</div>
 
   <section class="${CARD} px-3 md:px-4 py-2">
     ${shown.length ? shopCats().map(c => {
