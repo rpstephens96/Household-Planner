@@ -8,7 +8,7 @@
         appId:             '1:515227335031:web:66a2b7ee1a70e20ed50972'
       },
       // Only these Google accounts can open the app (must match the Security Rules exactly, lower case)
-      allowedEmails: ['rpstephens96@gmail.com', 'catherinevinecent1996@gmail.com'],
+      allowedEmails: ['rpstephens96@gmail.com', 'catherinevincent1996@gmail.com'],
       // Optional: hard-code your shared household ID so both phones connect automatically after sign-in.
       // Leave '' to enter it in Settings instead. Letters, numbers, - and _ only (6–64 chars).
       defaultHouseholdId: ''
